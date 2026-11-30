@@ -1,3 +1,34 @@
+-- the commit gitsigns is currently diffing against when "review mode" is on (nil = normal)
+local review_base = nil
+
+-- toggle gitsigns between the normal base (index) and the point this branch forked from
+-- the default branch. Pairs with <leader>fC in picker.lua for reviewing someone's branch.
+local function toggle_review_base()
+  local gs = require("gitsigns")
+  if review_base then
+    review_base = nil
+    gs.change_base(nil, true)
+    vim.notify("Gitsigns: diffing against index (normal)", vim.log.levels.INFO)
+    return
+  end
+
+  local default = vim.trim(vim.fn.system({ "git", "rev-parse", "--abbrev-ref", "origin/HEAD" }))
+  if vim.v.shell_error ~= 0 or default == "" then
+    default = "main"
+  end
+  -- use the merge-base, not origin/main itself, so commits that landed on main after
+  -- the branch was cut don't show up as (reversed) changes
+  local sha = vim.trim(vim.fn.system({ "git", "merge-base", "HEAD", default }))
+  if vim.v.shell_error ~= 0 or sha == "" then
+    vim.notify("Gitsigns: couldn't find merge-base with " .. default, vim.log.levels.WARN)
+    return
+  end
+
+  review_base = sha
+  gs.change_base(sha, true)
+  vim.notify(("Gitsigns: diffing against %s (merge-base %s)"):format(default, sha:sub(1, 7)), vim.log.levels.INFO)
+end
+
 return {
   "lewis6991/gitsigns.nvim",
   event = { "BufReadPre", "BufNewFile" },
@@ -36,6 +67,8 @@ return {
       end, "Blame Line")
       -- open a split showing this file's old (HEAD) version side-by-side
       map("n", "<leader>hD", gs.diffthis, "Diff Against HEAD")
+      -- review mode: show signs/hunks for everything this branch changed vs main
+      map("n", "<leader>hB", toggle_review_base, "Toggle Diff Base (branch vs main)")
     end,
   },
 }

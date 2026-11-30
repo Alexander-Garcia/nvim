@@ -74,6 +74,19 @@ return {
       end,
       desc = "Git Changed Files",
     },
+    -- files changed on this branch vs the default branch (e.g. a teammate's PR).
+    -- diffs merge-base(origin/main)..working tree, so committed + uncommitted changes show.
+    {
+      "<leader>fC",
+      function()
+        local base = vim.trim(vim.fn.system({ "git", "rev-parse", "--abbrev-ref", "origin/HEAD" }))
+        if vim.v.shell_error ~= 0 or base == "" then
+          base = "main"
+        end
+        Snacks.picker.git_diff({ base = base, group = true, title = "Branch Changes vs " .. base })
+      end,
+      desc = "Branch Changed Files (vs main)",
+    },
     -- fuzzy-find a line in the current buffer
     {
       "<leader>fl",
